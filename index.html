@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Race to 100 Dice Game</title>
+
+<style>
+
+body{
+font-family:Arial;
+text-align:center;
+background:linear-gradient(135deg,#6dd5fa,#c2ffd8);
+}
+
+h1{
+margin-top:10px;
+}
+
+#gameContainer{
+display:flex;
+justify-content:center;
+align-items:flex-start;
+gap:40px;
+margin-top:20px;
+}
+
+/* BOARD */
+
+#board{
+display:grid;
+grid-template-columns:repeat(10,50px);
+grid-gap:4px;
+}
+
+.square{
+width:50px;
+height:50px;
+background:white;
+border-radius:8px;
+font-size:12px;
+display:flex;
+align-items:center;
+justify-content:center;
+position:relative;
+}
+
+.player{
+width:18px;
+height:18px;
+background:blue;
+border-radius:50%;
+position:absolute;
+bottom:3px;
+left:3px;
+}
+
+.computer{
+width:18px;
+height:18px;
+background:red;
+border-radius:50%;
+position:absolute;
+top:3px;
+right:3px;
+}
+
+/* LEFT PANEL */
+
+#sidePanel{
+width:200px;
+}
+
+/* DICE */
+
+.dice{
+display:grid;
+grid-template-columns:repeat(3,14px);
+grid-template-rows:repeat(3,14px);
+gap:4px;
+background:white;
+padding:8px;
+border-radius:10px;
+margin:12px auto;
+width:60px;
+height:60px;
+justify-content:center;
+align-content:center;
+box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+
+.dot{
+width:14px;
+height:14px;
+background:black;
+border-radius:50%;
+opacity:0;
+}
+
+#rollBtn{
+padding:12px 20px;
+font-size:18px;
+background:#4CAF50;
+color:white;
+border:none;
+border-radius:10px;
+cursor:pointer;
+margin-top:10px;
+}
+
+#choices button{
+padding:10px 18px;
+margin:6px;
+font-size:18px;
+border:none;
+border-radius:8px;
+background:#ffd93d;
+cursor:pointer;
+}
+
+#message{
+font-size:20px;
+margin-top:10px;
+font-weight:bold;
+}
+
+#celebration{
+font-size:40px;
+margin-top:20px;
+display:none;
+animation:pop 1s infinite alternate;
+}
+
+@keyframes pop{
+from{transform:scale(1)}
+to{transform:scale(1.2)}
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Race to 100</h1>
+
+<div id="gameContainer">
+
+<div id="sidePanel">
+
+<div id="dice1" class="dice"></div>
+<div id="dice2" class="dice"></div>
+
+<button id="rollBtn">Roll The Dice</button>
+
+<div id="message"></div>
+
+<div id="choices"></div>
+
+<div id="celebration"></div>
+
+</div>
+
+<div id="board"></div>
+
+</div>
+
+<script>
+
+const board=document.getElementById("board")
+const rollBtn=document.getElementById("rollBtn")
+const message=document.getElementById("message")
+const choicesDiv=document.getElementById("choices")
+const celebration=document.getElementById("celebration")
+const dice1=document.getElementById("dice1")
+const dice2=document.getElementById("dice2")
+
+let playerPos=0
+let computerPos=0
+let correctTotal=0
+let turn="player"
+let awaitingAnswer=false
+let gameOver=false
+
+const dicePatterns={
+1:[4],
+2:[0,8],
+3:[0,4,8],
+4:[0,2,6,8],
+5:[0,2,4,6,8],
+6:[0,2,3,5,6,8]
+}
+
+function createDice(dice){
+dice.innerHTML=""
+for(let i=0;i<9;i++){
+let d=document.createElement("div")
+d.className="dot"
+dice.appendChild(d)
+}
+}
+
+createDice(dice1)
+createDice(dice2)
+
+function showDice(dice,val){
+let dots=dice.children
+for(let d of dots)d.style.opacity=0
+dicePatterns[val].forEach(i=>dots[i].style.opacity=1)
+}
+
+function createBoard(){
+for(let i=1;i<=100;i++){
+let sq=document.createElement("div")
+sq.className="square"
+sq.id="sq"+i
+sq.textContent=i
+board.appendChild(sq)
+}
+updatePieces()
+}
+
+function updatePieces(){
+
+document.querySelectorAll(".player,.computer").forEach(p=>p.remove())
+
+if(playerPos>0){
+let p=document.createElement("div")
+p.className="player"
+document.getElementById("sq"+playerPos).appendChild(p)
+}
+
+if(computerPos>0){
+let c=document.createElement("div")
+c.className="computer"
+document.getElementById("sq"+computerPos).appendChild(c)
+}
+
+}
+
+createBoard()
+
+function rollDice(){
+let d1=Math.floor(Math.random()*6)+1
+let d2=Math.floor(Math.random()*6)+1
+return[d1,d2]
+}
+
+async function animateRoll(){
+
+for(let i=0;i<10;i++){
+
+let r1=Math.floor(Math.random()*6)+1
+let r2=Math.floor(Math.random()*6)+1
+
+showDice(dice1,r1)
+showDice(dice2,r2)
+
+await new Promise(r=>setTimeout(r,100))
+
+}
+
+}
+
+function generateChoices(total){
+
+choicesDiv.innerHTML=""
+
+let options=[total]
+
+while(options.length<3){
+let r=Math.floor(Math.random()*12)+1
+if(!options.includes(r))options.push(r)
+}
+
+options.sort(()=>Math.random()-0.5)
+
+options.forEach(num=>{
+let btn=document.createElement("button")
+btn.textContent=num
+btn.onclick=()=>checkAnswer(num)
+choicesDiv.appendChild(btn)
+})
+
+}
+
+function checkAnswer(val){
+
+if(gameOver)return
+
+if(val===correctTotal){
+
+awaitingAnswer=false
+message.textContent="Correct!"
+choicesDiv.innerHTML=""
+
+movePlayer(correctTotal)
+
+}else{
+
+message.textContent="Try Again!"
+
+}
+
+}
+
+async function movePlayer(steps){
+
+for(let i=0;i<steps;i++){
+
+playerPos++
+
+if(playerPos>100)playerPos=100
+
+updatePieces()
+
+await new Promise(r=>setTimeout(r,200))
+
+}
+
+if(checkWin()) return
+
+turn="computer"
+setTimeout(computerTurn,800)
+
+}
+
+async function computerTurn(){
+
+if(gameOver) return
+
+message.textContent="Computer's Turn..."
+rollBtn.disabled=true
+
+await animateRoll()
+
+let[d1,d2]=rollDice()
+
+showDice(dice1,d1)
+showDice(dice2,d2)
+
+let total=d1+d2
+
+await new Promise(r=>setTimeout(r,600))
+
+for(let i=0;i<total;i++){
+
+computerPos++
+
+if(computerPos>100)computerPos=100
+
+updatePieces()
+
+await new Promise(r=>setTimeout(r,200))
+
+}
+
+if(checkWin()) return
+
+turn="player"
+rollBtn.disabled=false
+message.textContent="Your Turn! Roll the dice."
+
+}
+
+rollBtn.onclick=async()=>{
+
+if(turn!=="player")return
+if(awaitingAnswer)return
+if(gameOver)return
+
+await animateRoll()
+
+let[d1,d2]=rollDice()
+
+showDice(dice1,d1)
+showDice(dice2,d2)
+
+correctTotal=d1+d2
+awaitingAnswer=true
+
+generateChoices(correctTotal)
+
+}
+
+function checkWin(){
+
+if(playerPos>=100){
+endGame(true)
+return true
+}
+
+if(computerPos>=100){
+endGame(false)
+return true
+}
+
+return false
+}
+
+function endGame(playerWin){
+
+gameOver=true
+
+rollBtn.disabled=true
+choicesDiv.innerHTML=""
+
+celebration.style.display="block"
+
+if(playerWin){
+celebration.textContent="🎉 YOU WIN! 🎉"
+}else{
+celebration.textContent="🤖 Computer Wins! Better Luck Next Time!"
+}
+
+setTimeout(()=>{
+
+if(confirm("Play Again?")){
+location.reload()
+}
+
+},2000)
+
+}
+
+message.textContent="Your Turn! Roll the dice."
+
+</script>
+
+</body>
+</html>
